@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import posthog from "posthog-js";
 
 export function useAuth() {
   const [user, setUser] = useState<{ id: string; email: string } | null>(null);
@@ -12,6 +13,7 @@ export function useAuth() {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session?.user) {
         setUser({ id: session.user.id, email: session.user.email ?? "" });
+        posthog.identify(session.user.id, { email: session.user.email });
       } else {
         setUser(null);
       }
@@ -22,6 +24,7 @@ export function useAuth() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user) {
         setUser({ id: session.user.id, email: session.user.email ?? "" });
+        posthog.identify(session.user.id, { email: session.user.email });
       } else {
         setUser(null);
       }
@@ -37,6 +40,8 @@ export function useAuth() {
     loading,
     signOut: async () => {
       await supabase.auth.signOut();
+      posthog.reset();
     }
   };
 }
+

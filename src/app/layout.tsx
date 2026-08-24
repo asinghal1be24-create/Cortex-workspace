@@ -4,7 +4,7 @@ import { DM_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { VaultProvider } from "@/context/VaultContext";
 import { Analytics } from "@vercel/analytics/react";
-
+import { PostHogProvider } from "@/providers/PostHogProvider";
 const dmSans = DM_Sans({
   variable: "--font-dm-sans",
   subsets: ["latin"],
@@ -37,16 +37,18 @@ export default function RootLayout({
   return (
       <html lang="en" className={`${dmSans.variable} ${jetbrainsMono.variable}`}>
         <body>
-          <Script 
-            src="https://www.dropbox.com/static/api/2/dropins.js" 
-            id="dropboxjs" 
-            data-app-key={process.env.NEXT_PUBLIC_DROPBOX_APP_KEY}
-            strategy="beforeInteractive"
-          />
-          <VaultProvider>
-            {children}
-          </VaultProvider>
-          <Analytics />
+          <PostHogProvider>
+            <Script 
+              src="https://www.dropbox.com/static/api/2/dropins.js" 
+              id="dropboxjs" 
+              data-app-key={process.env.NEXT_PUBLIC_DROPBOX_APP_KEY}
+              strategy="beforeInteractive"
+            />
+            <VaultProvider>
+              {children}
+            </VaultProvider>
+            <Analytics />
+          </PostHogProvider>
         </body>
       </html>
   );
