@@ -38,6 +38,10 @@ export function useAuth() {
     user,
     session: user ? { user } : null,
     loading,
+    getToken: async () => {
+      const { data } = await supabase.auth.getSession();
+      return data.session?.access_token || null;
+    },
     signOut: async () => {
       await supabase.auth.signOut();
       posthog.reset();
