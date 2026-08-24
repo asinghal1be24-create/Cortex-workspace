@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
+import { createClient as createServerClient } from "@/lib/supabaseServer";
 import { createClient } from "@supabase/supabase-js";
 import crypto from "crypto";
 import { checkRateLimit, createRateLimitResponse } from "@/lib/rateLimit";
@@ -15,12 +15,6 @@ const supabaseAdmin = createClient(
   supabaseServiceKey || "dummy_key"
 );
 
-// Helper to map Clerk user ID string deterministically to a valid UUID format
-function getUuidFromClerkId(clerkId: string): string {
-  const hash = crypto.createHash("md5").update(clerkId).digest("hex");
-  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20, 32)}`;
-}
-
 // Helper to identify file type by extension
 function getFileType(filename: string): string {
   const ext = filename.split(".").pop()?.toLowerCase();
@@ -30,10 +24,13 @@ function getFileType(filename: string): string {
   return "text";
 }
 
-// ── GET: Fetch all files for active Clerk user ─────────────────────────────────
+// ── GET: Fetch all files for active user ─────────────────────────────────
 export async function GET(req: NextRequest) {
   try {
-    const { userId } = await auth();
+    const supabaseServer = await createServerClient();
+    const { data: { user } } = await supabaseServer.auth.getUser();
+    const userId = user?.id;
+
     if (!userId) {
       securityLog({
         event: "UNAUTHORIZED_ACCESS",
@@ -58,7 +55,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Database configuration missing on server" }, { status: 500 });
     }
 
-    const uuid = getUuidFromClerkId(userId);
+    const uuid = userId;
 
     const { data, error } = await supabaseAdmin
       .from("files")
@@ -98,7 +95,10 @@ export async function GET(req: NextRequest) {
 // ── POST: Batch upsert files & delete files in transaction ─────────────────────
 export async function POST(req: NextRequest) {
   try {
-    const { userId } = await auth();
+    const supabaseServer = await createServerClient();
+    const { data: { user } } = await supabaseServer.auth.getUser();
+    const userId = user?.id;
+
     if (!userId) {
       securityLog({
         event: "UNAUTHORIZED_ACCESS",
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Database configuration missing on server" }, { status: 500 });
     }
 
-    const uuid = getUuidFromClerkId(userId);
+    const uuid = userId;
 
     const rawBody = await req.json().catch(() => ({}));
     const parseResult = filesBatchSchema.safeParse(rawBody);

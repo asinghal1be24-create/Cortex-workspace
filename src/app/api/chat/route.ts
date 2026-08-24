@@ -1,6 +1,6 @@
 import { google } from '@ai-sdk/google';
 import { generateText } from 'ai';
-import { auth } from '@clerk/nextjs/server';
+import { createClient } from '@/lib/supabaseServer';
 import { checkRateLimit, createRateLimitResponse } from '@/lib/rateLimit';
 import { chatPayloadSchema, sanitizeInputText } from '@/lib/validation';
 import { securityLog } from '@/lib/logger';
@@ -10,11 +10,10 @@ export const maxDuration = 30;
 export async function POST(req: Request) {
   try {
     // 1. Authentication Check
-    const authResult = await auth();
-    console.log('[DEBUG /api/chat] Headers:', Object.fromEntries(req.headers));
-    console.log('[DEBUG /api/chat] Auth Result:', authResult);
-    const userId = authResult?.userId || 'dev-local-user';
-    if (!userId) {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    const userId = user?.id || 'dev-local-user';
+    if (!user && userId !== 'dev-local-user') {
       securityLog({
         event: 'UNAUTHORIZED_ACCESS',
         path: '/api/chat',

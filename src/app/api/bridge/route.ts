@@ -1,6 +1,6 @@
 import { google } from '@ai-sdk/google';
 import { generateText } from 'ai';
-import { auth } from '@clerk/nextjs/server';
+import { createClient } from '@/lib/supabaseServer';
 import { checkRateLimit, createRateLimitResponse } from '@/lib/rateLimit';
 import { bridgePayloadSchema, sanitizeInputText } from '@/lib/validation';
 import { securityLog } from '@/lib/logger';
@@ -8,7 +8,9 @@ import { securityLog } from '@/lib/logger';
 export async function POST(req: Request) {
   try {
     // 1. Authentication Check
-    const { userId } = await auth();
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    const userId = user?.id;
     if (!userId) {
       securityLog({
         event: 'UNAUTHORIZED_ACCESS',

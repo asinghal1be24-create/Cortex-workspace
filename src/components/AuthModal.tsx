@@ -2,21 +2,10 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useSignIn, useSignUp } from '@clerk/nextjs';
+import { supabase } from '@/lib/supabaseClient';
 import { X, Mail, Lock, Loader2, KeyRound } from 'lucide-react';
 
 export default function AuthModal({ onClose }: { onClose: () => void }) {
-  const signInResult = useSignIn() as any;
-  const signUpResult = useSignUp() as any;
-
-  const signIn = signInResult.signIn;
-  const signInLoaded = signInResult.isLoaded;
-  const setSignInActive = signInResult.setActive;
-
-  const signUp = signUpResult.signUp;
-  const signUpLoaded = signUpResult.isLoaded;
-  const setSignUpActive = signUpResult.setActive;
-
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -27,53 +16,41 @@ export default function AuthModal({ onClose }: { onClose: () => void }) {
   const [pendingVerification, setPendingVerification] = useState(false);
   const [code, setCode] = useState('');
 
-  React.useEffect(() => {
-    console.log("[AuthModal] Mount/Update state:", {
-      signInLoaded,
-      signUpLoaded,
-      hasSignIn: !!signIn,
-      hasSignUp: !!signUp
-    });
-  }, [signInLoaded, signUpLoaded, signIn, signUp]);
-
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (!signInLoaded || !signUpLoaded || !signIn || !signUp) {
-      setError("Authentication service is loading. Please try again in a moment.");
-      return;
-    }
     setLoading(true);
     setError('');
 
     try {
       if (isSignUp) {
         // 1. Initiate sign up
-        await signUp.create({
-          emailAddress: email,
+        const { data, error } = await supabase.auth.signUp({
+          email,
           password,
         });
         
-        // 2. Prepare email address verification
-        await signUp.prepareEmailAddressVerification({ strategy: 'email_code' });
-        setPendingVerification(true);
+        if (error) throw error;
+        
+        // If Supabase has "Confirm Email" disabled, it will immediately return a session.
+        if (data.session) {
+          onClose();
+        } else {
+          // Otherwise, it requires an OTP verification.
+          setPendingVerification(true);
+        }
       } else {
         // Sign in
-        const result = await signIn.create({
-          identifier: email,
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
           password,
         });
 
-        if (result.status === 'complete' && setSignInActive) {
-          await setSignInActive({ session: result.createdSessionId });
-          onClose();
-        } else {
-          setError('Sign in requires further steps.');
-        }
+        if (error) throw error;
+        onClose();
       }
     } catch (err: any) {
       console.error(err);
-      setError(err.errors?.[0]?.message || err.message || 'An error occurred during authentication.');
+      setError(err.message || 'An error occurred during authentication.');
     } finally {
       setLoading(false);
     }
@@ -81,27 +58,21 @@ export default function AuthModal({ onClose }: { onClose: () => void }) {
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!signUpLoaded || !signUp) {
-      setError("Verification service is loading. Please try again.");
-      return;
-    }
     setLoading(true);
     setError('');
 
     try {
-      const completeSignUp = await signUp.attemptEmailAddressVerification({
-        code,
+      const { error } = await supabase.auth.verifyOtp({
+        email,
+        token: code,
+        type: 'signup'
       });
 
-      if (completeSignUp.status === 'complete' && setSignUpActive) {
-        await setSignUpActive({ session: completeSignUp.createdSessionId });
-        onClose();
-      } else {
-        setError('Verification failed.');
-      }
+      if (error) throw error;
+      onClose();
     } catch (err: any) {
       console.error(err);
-      setError(err.errors?.[0]?.message || err.message || 'Verification failed. Please check the code.');
+      setError(err.message || 'Verification failed. Please check the code.');
     } finally {
       setLoading(false);
     }
