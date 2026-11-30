@@ -27,9 +27,60 @@ export default function CodeEditor({
   if (lowerName.endsWith('.css')) language = "css";
   if (lowerName.endsWith('.ts') || lowerName.endsWith('.tsx')) language = "typescript";
   if (lowerName.endsWith('.md')) language = "markdown";
+  if (lowerName.endsWith('.asm') || lowerName.endsWith('.s')) language = "arm-asm";
 
   const handleEditorWillMount = (monaco: any) => {
-    // 1. Define MATLAB syntax
+    // 1. Define ARM Assembly syntax (ARM Keil .asm / .s files)
+    monaco.languages.register({ id: 'arm-asm' });
+    monaco.languages.setMonarchTokensProvider('arm-asm', {
+      defaultToken: '',
+      ignoreCase: true,
+      keywords: [
+        'B','BL','BX','BLX','BEQ','BNE','BGT','BLT','BGE','BLE','BHI','BLS','BCS','BCC','BMI','BPL','BVS','BVC','BAL',
+        'MOV','MOVS','MOVW','MOVT','MVN','ADD','ADDS','ADC','ADCS','SUB','SUBS','SBC','SBCS','RSB','RSC',
+        'AND','ANDS','ORR','ORRS','EOR','EORS','BIC','BICS','LSL','LSR','ASR','ROR','RRX',
+        'CMP','CMN','TST','TEQ','MUL','MULS','MLA','MLAS','UMULL','UMLAL','SMULL','SMLAL',
+        'LDR','LDRB','LDRH','LDRSB','LDRSH','LDRD','STR','STRB','STRH','STRD',
+        'LDM','LDMIA','LDMIB','LDMDA','LDMDB','LDMFD','LDMEA','STM','STMIA','STMIB','STMDA','STMDB','STMFD','STMEA',
+        'PUSH','POP','NOP','SWI','SVC','BKPT','IT','ITE','ITT','ITTE','ITTET','MRS','MSR',
+        'VMOV','VLDR','VSTR','VCMP',
+        'AREA','ENTRY','EXPORT','IMPORT','GLOBAL','END','EQU','DCB','DCW','DCD','DCFD','SPACE','ALIGN',
+        'PROC','ENDP','FUNCTION','ENDFUNC','IF','ELSE','ENDIF','WHILE','WEND','MACRO','MEND',
+        'INCLUDE','GET','RLIST','PRESERVE8','THUMB','ARM','CODE16','CODE32',
+      ],
+      tokenizer: {
+        root: [
+          [/;.*$/, 'comment'],
+          [/\/\/.*$/, 'comment'],
+          [/\/\*/, 'comment', '@blockcomment'],
+          [/"[^"]*"/, 'string'],
+          [/'[^']*'/, 'string'],
+          [/0x[0-9a-fA-F]+/, 'number'],
+          [/0b[01]+/, 'number'],
+          [/#-?\d+(\.\d+)?/, 'number'],
+          [/\b\d+(\.\d+)?\b/, 'number'],
+          [/^[a-zA-Z_]\w*(?=\s*:)/, 'type'],
+          [/\b(R[0-9]|R1[0-5]|SP|LR|PC|APSR|CPSR|SPSR)\b/i, 'variable'],
+          [/[a-zA-Z_]\w*/, { cases: { '@keywords': 'keyword', '@default': 'identifier' } }],
+          [/[,\[\]{}!]/, 'delimiter'],
+        ],
+        blockcomment: [
+          [/\*\//, 'comment', '@pop'],
+          [/.+/, 'comment'],
+        ],
+      },
+    });
+    monaco.languages.setLanguageConfiguration('arm-asm', {
+      comments: { lineComment: ';', blockComment: ['/*', '*/'] },
+      brackets: [['[', ']'], ['{', '}']],
+      autoClosingPairs: [
+        { open: '[', close: ']' },
+        { open: '{', close: '}' },
+        { open: '"', close: '"' },
+      ],
+    });
+
+    // 2. Define MATLAB syntax
     monaco.languages.register({ id: 'matlab' });
     monaco.languages.setMonarchTokensProvider('matlab', {
       keywords: [

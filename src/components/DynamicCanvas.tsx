@@ -21,7 +21,7 @@ export function getFileType(name: string): FileType {
     lower.endsWith(".js") || lower.endsWith(".jsx") || lower.endsWith(".ts") || lower.endsWith(".tsx") ||
     lower.endsWith(".py") || lower.endsWith(".m") || lower.endsWith(".sql") || lower.endsWith(".html") || lower.endsWith(".css") ||
     lower.endsWith(".cpp") || lower.endsWith(".c") || lower.endsWith(".h") || lower.endsWith(".hpp") || lower.endsWith(".code") ||
-    lower.endsWith(".md")
+    lower.endsWith(".md") || lower.endsWith(".asm") || lower.endsWith(".s")
   ) {
     return "code";
   }
